@@ -1,6 +1,7 @@
 const express = require('express');
 const { requestLogger } = require('./middleware/request-logger');
 const { errorHandler } = require('./middleware/error-handler');
+const { tasksRouter } = require('./routes/tasks');
 const legacyRouter = require('../routes'); // TEMPORARY: removed once every resource is extracted
 
 const app = express();
@@ -19,6 +20,7 @@ app.post('/webhooks/task-update', (req, res) => {
   res.json({ received: true });
 });
 
+app.use('/tasks', tasksRouter);
 app.use(legacyRouter);
 app.use(errorHandler);
 
