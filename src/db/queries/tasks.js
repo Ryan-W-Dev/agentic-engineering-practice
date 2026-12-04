@@ -1,4 +1,5 @@
 const { db } = require('../connection');
+const { listCommentsForTask } = require('./comments');
 
 function listTasks({ status, projectId, assigneeId, limit = 20, offset = 0 } = {}) {
   let query = 'SELECT * FROM tasks';
@@ -36,9 +37,7 @@ function findTaskWithRelations(id) {
   task.tags = db.prepare(
     'SELECT t.* FROM tags t JOIN task_tags tt ON tt.tag_id = t.id WHERE tt.task_id = ?'
   ).all(id);
-  task.comments = db.prepare(
-    'SELECT c.*, u.name as user_name FROM comments c JOIN users u ON u.id = c.user_id WHERE c.task_id = ? ORDER BY c.created_at ASC'
-  ).all(id);
+  task.comments = listCommentsForTask(id);
   return task;
 }
 
