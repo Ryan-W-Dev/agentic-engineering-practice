@@ -8,7 +8,7 @@ description: Standards for writing tests for the Taskr API (file naming, Jest + 
 ## 1. File naming and location
 
 - One test file per resource, in `tests/`, named `<resource>.test.js` in **lowercase**, using the plural resource name: `tests/tasks.test.js`, `tests/projects.test.js`, `tests/comments.test.js`. Use kebab-case for multi-word resources (`tests/task-tags.test.js`).
-- Jest only discovers `tests/*.test.js` (plus two legacy files listed in `package.json`). A file named any other way will silently not run. Don't copy the legacy names `userTest.js` / `test-projects.js`.
+- Jest only discovers `tests/*.test.js`. A file named any other way will silently not run.
 
 ## 2. Jest + supertest against in-memory SQLite
 
@@ -17,12 +17,12 @@ Tests exercise the real HTTP layer with supertest and a real SQLite database hel
 Every test file starts with this setup:
 
 ```js
-process.env.NODE_ENV = 'test'; // must come before requiring the app: DB.js switches to ':memory:'
+process.env.NODE_ENV = 'test'; // must come before requiring the app: the connection switches to ':memory:'
 
 const request = require('supertest');
-const app = require('../index');
-const { db } = require('../DB');
-const { createSchema } = require('./schema');
+const app = require('../src/app');
+const { db } = require('../src/db/connection');
+const { createSchema } = require('../src/db/schema');
 
 beforeAll(() => {
   createSchema(db);
@@ -35,13 +35,12 @@ beforeEach(() => {
 });
 ```
 
-- Set `NODE_ENV` **before** any `require` of the app or `DB.js`, or tests will hit the real `taskr.db`.
+- Set `NODE_ENV` **before** any `require` of the app or `src/db/connection.js`, or tests will hit the real `taskr.db`.
 - Call the app with `request(app)`; never call `app.listen`.
 - Reset state in `beforeEach` so tests are independent and can run in any order or alone (`npx jest tests/tasks.test.js -t "..."`).
 - Arrange data by inserting rows directly with `db.prepare(...)`; assert behavior through HTTP responses. Only read the DB directly in assertions when the effect isn't visible through the API.
-- If a test needs a schema change, update `tests/schema.js` **and** `db/seed.js` (the schema is duplicated).
-- Don't mock the database or supertest. Stub only true external side effects (e.g. `jest.spyOn` on `sendEmail`) when a test needs to assert on them.
-- If the app later moves to `src/` (see the `api-conventions` skill), require it from there; the rest of the pattern is unchanged.
+- Schema changes go in `src/db/schema.js`, the single definition shared by the tests and the seed script.
+- Don't mock the database or supertest. Stub only true external side effects (e.g. `jest.spyOn` on `sendEmail` in `src/services/email.js`) when a test needs to assert on them.
 
 ## 3. Coverage: happy path + at least two error cases per endpoint
 
