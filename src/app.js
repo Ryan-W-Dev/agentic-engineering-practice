@@ -1,6 +1,7 @@
 const express = require('express');
 const { requestLogger } = require('./middleware/request-logger');
 const { errorHandler } = require('./middleware/error-handler');
+const { usersRouter } = require('./routes/users');
 const { projectsRouter } = require('./routes/projects');
 const { tasksRouter } = require('./routes/tasks');
 const legacyRouter = require('../routes'); // TEMPORARY: removed once every resource is extracted
@@ -21,6 +22,7 @@ app.post('/webhooks/task-update', (req, res) => {
   res.json({ received: true });
 });
 
+app.use('/users', usersRouter);
 app.use('/projects', projectsRouter);
 app.use('/tasks', tasksRouter);
 app.use(legacyRouter);
