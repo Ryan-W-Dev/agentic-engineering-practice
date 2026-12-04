@@ -1,8 +1,7 @@
 const express = require('express');
-const { PORT } = require('./src/config/constants');
-const router = require('./routes');
-const { requestLogger } = require('./src/middleware/request-logger');
-const { errorHandler } = require('./src/middleware/error-handler');
+const { requestLogger } = require('./middleware/request-logger');
+const { errorHandler } = require('./middleware/error-handler');
+const legacyRouter = require('../routes'); // TEMPORARY: removed once every resource is extracted
 
 const app = express();
 
@@ -20,13 +19,7 @@ app.post('/webhooks/task-update', (req, res) => {
   res.json({ received: true });
 });
 
-app.use(router);
+app.use(legacyRouter);
 app.use(errorHandler);
-
-if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Taskr API running on port ${PORT}`);
-  });
-}
 
 module.exports = app;
