@@ -36,9 +36,11 @@ npx jest tests/tasks.test.js -t "returns all tasks"   # single test by name
 
 There is no linter or build step.
 
-## Before committing
+## Verification
 
-After completing any significant change, run `/verify-app` before committing (full Jest + supertest suite run serially, fixing failures until green — see `.claude/commands/verify-app.md`).
+- After completing any significant change, run `/verify-app` before committing (see `.claude/commands/verify-app.md`).
+- **Do not commit if any tests are failing.**
+- The test suite uses supertest and covers all API endpoints, so a passing run confirms the full application is working correctly.
 
 ## Architecture
 
