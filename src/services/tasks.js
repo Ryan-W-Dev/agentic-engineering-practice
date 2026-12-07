@@ -11,6 +11,17 @@ function assertValidStatus(status) {
   }
 }
 
+/**
+ * @description List a page of tasks, validating the status filter and clamping the page size to `MAX_PAGE_SIZE`.
+ * @param {object} [query] - The request query string; all fields are optional.
+ * @param {string} [query.status] - Only return tasks with this status.
+ * @param {string} [query.project_id] - Only return tasks in this project.
+ * @param {string} [query.assignee_id] - Only return tasks assigned to this user.
+ * @param {string} [query.page] - Page number, starting at 1.
+ * @param {string} [query.page_size] - Tasks per page; defaults to `DEFAULT_PAGE_SIZE`.
+ * @returns {Array<object>} Matching task rows, newest first.
+ * @throws {Error} 400 if `status` is not a valid task status.
+ */
 function listTasks({ status, project_id, assignee_id, page, page_size } = {}) {
   assertValidStatus(status);
 
@@ -26,6 +37,17 @@ function listTasks({ status, project_id, assignee_id, page, page_size } = {}) {
   });
 }
 
+/**
+ * @description Validate and create a task, checking that any referenced project and assignee exist.
+ * @param {object} data - The request body.
+ * @param {string} data.title - Title of the task; required.
+ * @param {string} [data.description] - Optional description.
+ * @param {number|string} [data.project_id] - Optional ID of the project.
+ * @param {number|string} [data.assignee_id] - Optional ID of the assigned user.
+ * @param {string} [data.due_date] - Optional due date.
+ * @returns {object} The new task row.
+ * @throws {Error} 400 if `title` is missing, or the project or assignee does not exist.
+ */
 function createTask({ title, description, project_id, assignee_id, due_date }) {
   if (!title || !isNonEmptyString(title)) {
     throw httpError(400, 'title is required');
@@ -46,12 +68,32 @@ function createTask({ title, description, project_id, assignee_id, due_date }) {
   return tasksQueries.findTaskById(id);
 }
 
+/**
+ * @description Fetch a task with its tags and comments, failing with 404 if it does not exist.
+ * @param {number} id - ID of the task.
+ * @returns {object} The task row with `tags` and `comments` arrays.
+ * @throws {Error} 404 if the task does not exist.
+ */
 function getTask(id) {
   const task = tasksQueries.findTaskWithRelations(id);
   if (!task) throw httpError(404, 'Task not found');
   return task;
 }
 
+/**
+ * @description Apply a partial update to a task, stamping `completed_at` when it becomes completed and clearing it when it leaves that status.
+ * @param {number} id - ID of the task to update.
+ * @param {object} data - The request body; every field is optional and omitted fields are kept.
+ * @param {string} [data.title] - New title.
+ * @param {string} [data.description] - New description.
+ * @param {string} [data.status] - New status.
+ * @param {number} [data.project_id] - New project ID.
+ * @param {number} [data.assignee_id] - New assignee user ID.
+ * @param {string} [data.due_date] - New due date.
+ * @returns {object} The updated task row.
+ * @throws {Error} 404 if the task does not exist.
+ * @throws {Error} 400 if `status` is not a valid task status.
+ */
 function updateTask(id, { title, description, status, project_id, assignee_id, due_date }) {
   const existing = tasksQueries.findTaskById(id);
   if (!existing) throw httpError(404, 'Task not found');
@@ -76,6 +118,12 @@ function updateTask(id, { title, description, status, project_id, assignee_id, d
   return tasksQueries.findTaskById(id);
 }
 
+/**
+ * @description Delete a task, failing with 404 if it does not exist.
+ * @param {number} id - ID of the task to delete.
+ * @returns {{deleted: true}} A confirmation object.
+ * @throws {Error} 404 if the task does not exist.
+ */
 function deleteTask(id) {
   if (tasksQueries.deleteTask(id) === 0) throw httpError(404, 'Task not found');
   return { deleted: true };
