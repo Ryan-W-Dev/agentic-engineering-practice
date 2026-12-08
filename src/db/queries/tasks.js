@@ -1,18 +1,19 @@
 const { db } = require('../connection');
 const { listCommentsForTask } = require('./comments');
-const { listTagsForTask, listTagsForTasks } =require('./tags');
+const { listTagsForTask, listTagsForTasks } = require('./tags');
 
 /**
- * @description Fetch a page of tasks, newest first, optionally filtered by status, project and assignee.
+ * @description Fetch a page of tasks, newest first, optionally filtered by status, project, assignee and tag name.
  * @param {object} [filters] - Filters and paging; all fields are optional.
  * @param {string} [filters.status] - Only return tasks with this status.
  * @param {number} [filters.projectId] - Only return tasks in this project.
  * @param {number} [filters.assigneeId] - Only return tasks assigned to this user.
+ * @param {string} [filters.tagName] - Only return tasks carrying a tag with exactly this name.
  * @param {number} [filters.limit=20] - Maximum number of rows to return.
  * @param {number} [filters.offset=0] - Number of rows to skip.
  * @returns {Array<object>} Matching task rows, each with a `tags` array of `{ id, name }` sorted by name; empty if there are none.
  */
-function listTasks({ status, projectId, assigneeId, limit = 20, offset = 0 } = {}) {
+function listTasks({ status, projectId, assigneeId, tagName, limit = 20, offset = 0 } = {}) {
   let query = 'SELECT * FROM tasks';
   const conditions = [];
   const params = [];
@@ -28,6 +29,12 @@ function listTasks({ status, projectId, assigneeId, limit = 20, offset = 0 } = {
   if (assigneeId) {
     conditions.push('assignee_id = ?');
     params.push(assigneeId);
+  }
+  if (tagName) {
+    conditions.push(
+      'EXISTS (SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.task_id = tasks.id AND tg.name = ?)'
+    );
+    params.push(tagName);
   }
   if (conditions.length) {
     query += ' WHERE ' + conditions.join(' AND ');

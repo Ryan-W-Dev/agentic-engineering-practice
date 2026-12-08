@@ -12,18 +12,23 @@ function assertValidStatus(status) {
 }
 
 /**
- * @description List a page of tasks, validating the status filter and clamping the page size to `MAX_PAGE_SIZE`.
+ * @description List a page of tasks, validating the status and tag filters and clamping the page size to `MAX_PAGE_SIZE`.
  * @param {object} [query] - The request query string; all fields are optional.
  * @param {string} [query.status] - Only return tasks with this status.
  * @param {string} [query.project_id] - Only return tasks in this project.
  * @param {string} [query.assignee_id] - Only return tasks assigned to this user.
+ * @param {string} [query.tag] - Only return tasks carrying a tag with this name; trimmed and lowercased, and ignored when blank.
  * @param {string} [query.page] - Page number, starting at 1.
  * @param {string} [query.page_size] - Tasks per page; defaults to `DEFAULT_PAGE_SIZE`.
  * @returns {Array<object>} Matching task rows, newest first, each with a `tags` array of `{ id, name }` sorted by name.
  * @throws {Error} 400 if `status` is not a valid task status.
+ * @throws {Error} 400 if `tag` is not a single string, such as when it is given more than once.
  */
-function listTasks({ status, project_id, assignee_id, page, page_size } = {}) {
+function listTasks({ status, project_id, assignee_id, tag, page, page_size } = {}) {
   assertValidStatus(status);
+  if (tag !== undefined && typeof tag !== 'string') {
+    throw httpError(400, 'tag must be a single tag name');
+  }
 
   const limit = Math.min(MAX_PAGE_SIZE, parseInt(page_size) || DEFAULT_PAGE_SIZE);
   const offset = ((parseInt(page) || 1) - 1) * limit;
@@ -32,6 +37,7 @@ function listTasks({ status, project_id, assignee_id, page, page_size } = {}) {
     status: status || undefined,
     projectId: project_id ? parseInt(project_id) : undefined,
     assigneeId: assignee_id ? parseInt(assignee_id) : undefined,
+    tagName: tag ? tag.trim().toLowerCase() || undefined : undefined,
     limit,
     offset
   });
