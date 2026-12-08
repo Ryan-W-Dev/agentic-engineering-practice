@@ -22,6 +22,18 @@ describe('GET /tasks', () => {
     expect(res.body).toEqual([]);
   });
 
+  test('includes each task\'s tags sorted by name, and an empty list for untagged tasks', async () => {
+    db.prepare("INSERT INTO tasks (id, title) VALUES (1, 'Tagged'), (2, 'Untagged')").run();
+    db.prepare("INSERT INTO tags (id, name) VALUES (1, 'urgent'), (2, 'backend')").run();
+    db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (1, 1), (1, 2)').run();
+
+    const res = await request(app).get('/tasks');
+    expect(res.status).toBe(200);
+    const byId = Object.fromEntries(res.body.map(t => [t.id, t]));
+    expect(byId[1].tags).toEqual([{ id: 2, name: 'backend' }, { id: 1, name: 'urgent' }]);
+    expect(byId[2].tags).toEqual([]);
+  });
+
   test('returns all tasks', async () => {
     db.prepare("INSERT INTO tasks (title, status) VALUES ('Task A', 'active')").run();
     db.prepare("INSERT INTO tasks (title, status) VALUES ('Task B', 'completed')").run();

@@ -38,6 +38,19 @@ function listTagsForTask(taskId) {
 }
 
 /**
+ * @description Fetch the tags applied to several tasks in one statement, sorted by tag name.
+ * @param {number[]} taskIds - IDs of the tasks.
+ * @returns {Array<{task_id: number, id: number, name: string}>} One row per applied tag with the task it belongs to; empty if `taskIds` is empty or none are tagged.
+ */
+function listTagsForTasks(taskIds) {
+  if (taskIds.length === 0) return [];
+  const placeholders = taskIds.map(() => '?').join(', ');
+  return db.prepare(
+    `SELECT tt.task_id, t.id, t.name FROM tags t JOIN task_tags tt ON tt.tag_id = t.id WHERE tt.task_id IN (${placeholders}) ORDER BY t.name ASC`
+  ).all(taskIds);
+}
+
+/**
  * @description Apply a tag to a task; throws a SQLite UNIQUE error if it is already applied.
  * @param {number} taskId - ID of the task.
  * @param {number} tagId - ID of the tag to apply.
@@ -57,4 +70,4 @@ function deleteTaskTag(taskId, tagId) {
   return db.prepare('DELETE FROM task_tags WHERE task_id = ? AND tag_id = ?').run(taskId, tagId).changes;
 }
 
-module.exports = { listTags, findTagById, insertTag, listTagsForTask, insertTaskTag, deleteTaskTag };
+module.exports = { listTags, findTagById, insertTag, listTagsForTask, listTagsForTasks, insertTaskTag, deleteTaskTag };

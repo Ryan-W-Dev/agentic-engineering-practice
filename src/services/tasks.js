@@ -19,7 +19,7 @@ function assertValidStatus(status) {
  * @param {string} [query.assignee_id] - Only return tasks assigned to this user.
  * @param {string} [query.page] - Page number, starting at 1.
  * @param {string} [query.page_size] - Tasks per page; defaults to `DEFAULT_PAGE_SIZE`.
- * @returns {Array<object>} Matching task rows, newest first.
+ * @returns {Array<object>} Matching task rows, newest first, each with a `tags` array of `{ id, name }` sorted by name.
  * @throws {Error} 400 if `status` is not a valid task status.
  */
 function listTasks({ status, project_id, assignee_id, page, page_size } = {}) {

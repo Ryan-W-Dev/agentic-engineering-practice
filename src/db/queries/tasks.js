@@ -1,6 +1,6 @@
 const { db } = require('../connection');
 const { listCommentsForTask } = require('./comments');
-const { listTagsForTask } = require('./tags');
+const { listTagsForTask, listTagsForTasks } =require('./tags');
 
 /**
  * @description Fetch a page of tasks, newest first, optionally filtered by status, project and assignee.
@@ -10,7 +10,7 @@ const { listTagsForTask } = require('./tags');
  * @param {number} [filters.assigneeId] - Only return tasks assigned to this user.
  * @param {number} [filters.limit=20] - Maximum number of rows to return.
  * @param {number} [filters.offset=0] - Number of rows to skip.
- * @returns {Array<object>} Matching task rows; empty if there are none.
+ * @returns {Array<object>} Matching task rows, each with a `tags` array of `{ id, name }` sorted by name; empty if there are none.
  */
 function listTasks({ status, projectId, assigneeId, limit = 20, offset = 0 } = {}) {
   let query = 'SELECT * FROM tasks';
@@ -35,7 +35,13 @@ function listTasks({ status, projectId, assigneeId, limit = 20, offset = 0 } = {
   query += ' ORDER BY created_at DESC LIMIT ? OFFSET ?';
   params.push(limit, offset);
 
-  return db.prepare(query).all(params);
+  const tasks = db.prepare(query).all(params);
+  const tagsByTask = new Map(tasks.map(task => [task.id, []]));
+  for (const { task_id, id, name } of listTagsForTasks(tasks.map(task => task.id))) {
+    tagsByTask.get(task_id).push({ id, name });
+  }
+  for (const task of tasks) task.tags = tagsByTask.get(task.id);
+  return tasks;
 }
 
 /**
