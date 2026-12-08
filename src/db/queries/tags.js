@@ -38,16 +38,15 @@ function listTagsForTask(taskId) {
 }
 
 /**
- * @description Fetch the tags applied to several tasks in one statement, sorted by tag name.
+ * @description Fetch the tags applied to several tasks in one statement, sorted by tag name; the IDs are bound as a single JSON array, so any number of tasks is safe.
  * @param {number[]} taskIds - IDs of the tasks.
  * @returns {Array<{task_id: number, id: number, name: string}>} One row per applied tag with the task it belongs to; empty if `taskIds` is empty or none are tagged.
  */
 function listTagsForTasks(taskIds) {
   if (taskIds.length === 0) return [];
-  const placeholders = taskIds.map(() => '?').join(', ');
   return db.prepare(
-    `SELECT tt.task_id, t.id, t.name FROM tags t JOIN task_tags tt ON tt.tag_id = t.id WHERE tt.task_id IN (${placeholders}) ORDER BY t.name ASC`
-  ).all(taskIds);
+    'SELECT tt.task_id, t.id, t.name FROM tags t JOIN task_tags tt ON tt.tag_id = t.id WHERE tt.task_id IN (SELECT value FROM json_each(?)) ORDER BY t.name ASC'
+  ).all(JSON.stringify(taskIds));
 }
 
 /**

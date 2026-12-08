@@ -34,6 +34,21 @@ describe('GET /tasks', () => {
     expect(byId[2].tags).toEqual([]);
   });
 
+  test('returns every task with its tags when page_size is -1, even for a very large table', async () => {
+    db.exec(`
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 33000)
+      INSERT INTO tasks (id, title) SELECT i, 'Task ' || i FROM n;
+    `);
+    db.prepare("INSERT INTO tags (id, name) VALUES (1, 'urgent')").run();
+    db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (33000, 1)').run();
+
+    const res = await request(app).get('/tasks?page_size=-1');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(33000);
+    expect(res.body.find(t => t.id === 33000).tags).toEqual([{ id: 1, name: 'urgent' }]);
+    expect(res.body.find(t => t.id === 1).tags).toEqual([]);
+  });
+
   test('returns all tasks', async () => {
     db.prepare("INSERT INTO tasks (title, status) VALUES ('Task A', 'active')").run();
     db.prepare("INSERT INTO tasks (title, status) VALUES ('Task B', 'completed')").run();
@@ -211,6 +226,8 @@ describe('GET /tasks?tag=', () => {
     expect(ids(res)).toEqual([1, 2]);
     const task1 = res.body.find(t => t.id === 1);
     expect(task1.tags.map(t => t.name)).toEqual(['backend', 'urgent']);
+    const task2 = res.body.find(t => t.id === 2);
+    expect(task2.tags.map(t => t.name)).toEqual(['urgent']);
   });
 
   test('ignores case and surrounding whitespace in the tag', async () => {
