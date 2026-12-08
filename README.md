@@ -1,6 +1,6 @@
 # Taskr API
 
-A REST API for a simple task management service. Users can create tasks, assign them to projects, mark them complete, add comments, and filter by status.
+A REST API for a simple task management service. Users can create tasks, assign them to projects, mark them complete, add comments, and filter by status or tag.
 
 **Stack:** Node.js · Express · SQLite (via `better-sqlite3`) · Jest
 
@@ -28,6 +28,9 @@ The server starts on port 3000. Visit `http://localhost:3000/health` to confirm 
 | Tasks | `/tasks` |
 | Comments | `/tasks/:id/comments` |
 | Tags | `/tags` |
+| Task tags | `/tasks/:id/tags` |
+
+Tasks can be filtered with `GET /tasks?status=&project_id=&assignee_id=&tag=<name>`.
 
 ---
 

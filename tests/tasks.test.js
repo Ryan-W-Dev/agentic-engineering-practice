@@ -22,6 +22,33 @@ describe('GET /tasks', () => {
     expect(res.body).toEqual([]);
   });
 
+  test('includes each task\'s tags sorted by name, and an empty list for untagged tasks', async () => {
+    db.prepare("INSERT INTO tasks (id, title) VALUES (1, 'Tagged'), (2, 'Untagged')").run();
+    db.prepare("INSERT INTO tags (id, name) VALUES (1, 'urgent'), (2, 'backend')").run();
+    db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (1, 1), (1, 2)').run();
+
+    const res = await request(app).get('/tasks');
+    expect(res.status).toBe(200);
+    const byId = Object.fromEntries(res.body.map(t => [t.id, t]));
+    expect(byId[1].tags).toEqual([{ id: 2, name: 'backend' }, { id: 1, name: 'urgent' }]);
+    expect(byId[2].tags).toEqual([]);
+  });
+
+  test('returns every task with its tags when page_size is -1, even for a very large table', async () => {
+    db.exec(`
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 33000)
+      INSERT INTO tasks (id, title) SELECT i, 'Task ' || i FROM n;
+    `);
+    db.prepare("INSERT INTO tags (id, name) VALUES (1, 'urgent')").run();
+    db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (33000, 1)').run();
+
+    const res = await request(app).get('/tasks?page_size=-1');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(33000);
+    expect(res.body.find(t => t.id === 33000).tags).toEqual([{ id: 1, name: 'urgent' }]);
+    expect(res.body.find(t => t.id === 1).tags).toEqual([]);
+  });
+
   test('returns all tasks', async () => {
     db.prepare("INSERT INTO tasks (title, status) VALUES ('Task A', 'active')").run();
     db.prepare("INSERT INTO tasks (title, status) VALUES ('Task B', 'completed')").run();
@@ -156,5 +183,119 @@ describe('DELETE /tasks/:id', () => {
   test('returns 404 when task does not exist', async () => {
     const res = await request(app).delete('/tasks/99999');
     expect(res.status).toBe(404);
+  });
+
+  test('deletes a task that has tags and leaves the tags themselves', async () => {
+    db.prepare("INSERT INTO tasks (id, title) VALUES (1, 'Tagged')").run();
+    db.prepare("INSERT INTO tags (id, name) VALUES (1, 'urgent')").run();
+    db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (1, 1)').run();
+
+    const res = await request(app).delete('/tasks/1');
+    expect(res.status).toBe(200);
+    expect(res.body.deleted).toBe(true);
+    expect((await request(app).get('/tasks/1')).status).toBe(404);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM task_tags').get().n).toBe(0);
+    expect((await request(app).get('/tags')).body.map(t => t.name)).toEqual(['urgent']);
+  });
+
+  test('deletes a task that has comments, along with its comments', async () => {
+    db.prepare("INSERT INTO tasks (id, title) VALUES (1, 'Commented'), (2, 'Other')").run();
+    db.prepare("INSERT INTO comments (task_id, user_id, body) VALUES (1, 1, 'goes with the task'), (2, 1, 'stays')").run();
+
+    const res = await request(app).delete('/tasks/1');
+    expect(res.status).toBe(200);
+    expect(res.body.deleted).toBe(true);
+    expect((await request(app).get('/tasks/1')).status).toBe(404);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM comments WHERE task_id = 1').get().n).toBe(0);
+
+    const other = await request(app).get('/tasks/2');
+    expect(other.body.comments.map(c => c.body)).toEqual(['stays']);
+    expect((await request(app).get('/users/1')).status).toBe(200);
+  });
+
+  test('deletes a task that has both tags and comments', async () => {
+    db.prepare("INSERT INTO tasks (id, title) VALUES (1, 'Tagged and commented')").run();
+    db.prepare("INSERT INTO tags (id, name) VALUES (1, 'urgent')").run();
+    db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (1, 1)').run();
+    db.prepare("INSERT INTO comments (task_id, user_id, body) VALUES (1, 1, 'goes with the task')").run();
+
+    const res = await request(app).delete('/tasks/1');
+    expect(res.status).toBe(200);
+    expect((await request(app).get('/tasks/1')).status).toBe(404);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM task_tags').get().n).toBe(0);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM comments').get().n).toBe(0);
+  });
+});
+
+describe('GET /tasks?tag=', () => {
+  beforeEach(() => {
+    db.prepare("INSERT INTO tasks (id, title, status) VALUES (1, 'A', 'active'), (2, 'B', 'completed'), (3, 'C', 'active')").run();
+    db.prepare("INSERT INTO tags (id, name) VALUES (1, 'urgent'), (2, 'backend'), (3, 'unused')").run();
+    db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (1, 1), (1, 2), (2, 1), (3, 2)').run();
+  });
+  const ids = res => res.body.map(t => t.id).sort();
+
+  test('returns only tasks carrying the tag, with all of their tags', async () => {
+    const res = await request(app).get('/tasks?tag=urgent');
+    expect(res.status).toBe(200);
+    expect(ids(res)).toEqual([1, 2]);
+    const task1 = res.body.find(t => t.id === 1);
+    expect(task1.tags.map(t => t.name)).toEqual(['backend', 'urgent']);
+    const task2 = res.body.find(t => t.id === 2);
+    expect(task2.tags.map(t => t.name)).toEqual(['urgent']);
+  });
+
+  test('ignores case and surrounding whitespace in the tag', async () => {
+    const res = await request(app).get('/tasks?tag=%20URGENT%20');
+    expect(res.status).toBe(200);
+    expect(ids(res)).toEqual([1, 2]);
+  });
+
+  test('combines the tag with the status filter', async () => {
+    const res = await request(app).get('/tasks?tag=urgent&status=active');
+    expect(res.status).toBe(200);
+    expect(ids(res)).toEqual([1]);
+  });
+
+  test('pages through the filtered tasks', async () => {
+    const first = await request(app).get('/tasks?tag=urgent&page_size=1&page=1');
+    const second = await request(app).get('/tasks?tag=urgent&page_size=1&page=2');
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(first.body).toHaveLength(1);
+    expect(second.body).toHaveLength(1);
+    expect([first.body[0].id, second.body[0].id].sort()).toEqual([1, 2]);
+  });
+
+  test('returns an empty list for a tag that does not exist', async () => {
+    const res = await request(app).get('/tasks?tag=nope');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
+  test('returns an empty list for a tag no task carries', async () => {
+    const res = await request(app).get('/tasks?tag=unused');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
+  test('treats a tag containing SQL as a plain name', async () => {
+    const res = await request(app).get('/tasks?tag=' + encodeURIComponent("' OR 1=1 --"));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
+  test('ignores a blank tag', async () => {
+    for (const url of ['/tasks?tag=%20%20', '/tasks?tag=']) {
+      const res = await request(app).get(url);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveLength(3);
+    }
+  });
+
+  test('rejects a tag given more than once', async () => {
+    const res = await request(app).get('/tasks?tag=urgent&tag=backend');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('tag must be a single tag name');
   });
 });

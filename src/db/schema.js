@@ -1,3 +1,8 @@
+/**
+ * @description Create every Taskr table on the given connection if it doesn't already exist.
+ * @param {import("better-sqlite3").Database} db - The database connection to create the tables on.
+ * @returns {void} Nothing.
+ */
 function createSchema(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
