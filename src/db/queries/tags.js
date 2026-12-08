@@ -70,4 +70,13 @@ function deleteTaskTag(taskId, tagId) {
   return db.prepare('DELETE FROM task_tags WHERE task_id = ? AND tag_id = ?').run(taskId, tagId).changes;
 }
 
-module.exports = { listTags, findTagById, insertTag, listTagsForTask, listTagsForTasks, insertTaskTag, deleteTaskTag };
+/**
+ * @description Remove every tag link from a task; the tags themselves are kept.
+ * @param {number} taskId - ID of the task.
+ * @returns {number} The number of tag links deleted; 0 if the task had none.
+ */
+function deleteTaskTagsForTask(taskId) {
+  return db.prepare('DELETE FROM task_tags WHERE task_id = ?').run(taskId).changes;
+}
+
+module.exports = { listTags, findTagById, insertTag, listTagsForTask, listTagsForTasks, insertTaskTag, deleteTaskTag, deleteTaskTagsForTask };

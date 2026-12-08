@@ -49,7 +49,7 @@ Request flow: `src/routes/<r>.js` → `src/services/<r>.js` → `src/db/queries/
 - `src/app.js` builds and exports the Express app: `express.json()` → `request-logger` → every router via `app.use(path, router)` → `error-handler` last. Tests import this file; it never listens.
 - `src/index.js` is the server entry point (`app.listen(PORT)`).
 - `src/routes/` — one named router per resource (`tasksRouter`, `usersRouter`, …). Handlers only read `req`, call a service, and respond; failures go to `next(err)`. Nested resources use `express.Router({ mergeParams: true })` and are mounted at `/tasks/:id/comments` and `/tasks/:id/tags`. `health.js` and `root.js` return static payloads and have no service.
-- `src/services/` — validation, business rules, side effects, error translation. Expected failures are thrown as `httpError(status, message)` (`src/utils/http-error.js`). `users.createUser` sends the welcome email via the stub `services/email.js` (console log only). `tasks.updateTask` stamps `completed_at` when a task becomes `completed` and clears it when it leaves. `tasks.listTasks` accepts `tag` (trimmed, lowercased; a repeated value is a 400) and its list items carry `tags`.
+- `src/services/` — validation, business rules, side effects, error translation. Expected failures are thrown as `httpError(status, message)` (`src/utils/http-error.js`). `users.createUser` sends the welcome email via the stub `services/email.js` (console log only). `tasks.updateTask` stamps `completed_at` when a task becomes `completed` and clears it when it leaves. `tasks.listTasks` accepts `tag` (trimmed, lowercased; a repeated value is a 400) and its list items carry `tags`. `tasks.deleteTask` removes the task's tag links with it.
 - `src/db/queries/` — SQL only, one function per statement. Cross-resource reads reuse each other (e.g. task detail uses `comments.listCommentsForTask` and `tags.listTagsForTask`).
 - `src/db/connection.js` — the single shared connection (WAL, foreign keys on). `NODE_ENV=test` → `:memory:`; otherwise `DB_PATH` or `taskr.db`.
 - `src/db/schema.js` — `createSchema(db)`, the only schema definition; used by `src/db/seed.js` and by the tests.
@@ -71,3 +71,4 @@ New files use kebab-case; route, service, query and test files are named after t
 - UNIQUE violations are detected by matching `'UNIQUE'` in the SQLite error message.
 - The error handler logs a stack trace for every error, including 4xx.
 - `POST /projects` does not check that `owner_id` exists.
+- `DELETE /tasks/:id` returns 500 for a task that has comments (foreign key).

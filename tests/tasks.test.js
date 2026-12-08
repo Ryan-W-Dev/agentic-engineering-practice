@@ -169,6 +169,32 @@ describe('DELETE /tasks/:id', () => {
     const res = await request(app).delete('/tasks/99999');
     expect(res.status).toBe(404);
   });
+
+  test('deletes a task that has tags and leaves the tags themselves', async () => {
+    db.prepare("INSERT INTO tasks (id, title) VALUES (1, 'Tagged')").run();
+    db.prepare("INSERT INTO tags (id, name) VALUES (1, 'urgent')").run();
+    db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (1, 1)').run();
+
+    const res = await request(app).delete('/tasks/1');
+    expect(res.status).toBe(200);
+    expect(res.body.deleted).toBe(true);
+    expect((await request(app).get('/tasks/1')).status).toBe(404);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM task_tags').get().n).toBe(0);
+    expect((await request(app).get('/tags')).body.map(t => t.name)).toEqual(['urgent']);
+  });
+
+  test('keeps a task\'s tags when deleting it fails', async () => {
+    db.prepare("INSERT INTO tasks (id, title) VALUES (1, 'Tagged and commented')").run();
+    db.prepare("INSERT INTO tags (id, name) VALUES (1, 'urgent')").run();
+    db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (1, 1)').run();
+    db.prepare("INSERT INTO comments (task_id, user_id, body) VALUES (1, 1, 'blocks the delete')").run();
+
+    const res = await request(app).delete('/tasks/1');
+    expect(res.status).toBe(500); // known follow-up: tasks with comments cannot be deleted yet
+    const task = await request(app).get('/tasks/1');
+    expect(task.status).toBe(200);
+    expect(task.body.tags.map(t => t.name)).toEqual(['urgent']);
+  });
 });
 
 describe('GET /tasks?tag=', () => {

@@ -125,13 +125,13 @@ function updateTask(id, { title, description, status, project_id, assignee_id, d
 }
 
 /**
- * @description Delete a task, failing with 404 if it does not exist.
+ * @description Delete a task and its tag links, failing with 404 if it does not exist.
  * @param {number} id - ID of the task to delete.
  * @returns {{deleted: true}} A confirmation object.
  * @throws {Error} 404 if the task does not exist.
  */
 function deleteTask(id) {
-  if (tasksQueries.deleteTask(id) === 0) throw httpError(404, 'Task not found');
+  if (tasksQueries.deleteTaskWithTagLinks(id) === 0) throw httpError(404, 'Task not found');
   return { deleted: true };
 }
 

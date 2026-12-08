@@ -1,6 +1,6 @@
 const { db } = require('../connection');
 const { listCommentsForTask } = require('./comments');
-const { listTagsForTask, listTagsForTasks } = require('./tags');
+const { listTagsForTask, listTagsForTasks, deleteTaskTagsForTask } = require('./tags');
 
 /**
  * @description Fetch a page of tasks, newest first, optionally filtered by status, project, assignee and tag name.
@@ -118,4 +118,14 @@ function deleteTask(id) {
   return db.prepare('DELETE FROM tasks WHERE id = ?').run(id).changes;
 }
 
-module.exports = { listTasks, findTaskById, findTaskWithRelations, insertTask, updateTask, deleteTask };
+/**
+ * @description Delete a task together with its tag links in one transaction; an error from either delete rolls both back.
+ * @param {number} id - ID of the task to delete.
+ * @returns {number} The number of tasks deleted: 1 if the task existed, otherwise 0.
+ */
+const deleteTaskWithTagLinks = db.transaction(id => {
+  deleteTaskTagsForTask(id);
+  return deleteTask(id);
+});
+
+module.exports = { listTasks, findTaskById, findTaskWithRelations, insertTask, updateTask, deleteTask, deleteTaskWithTagLinks };
