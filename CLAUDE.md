@@ -13,6 +13,12 @@ Read the relevant file before starting work:
 - **Any task involving API routes or endpoints:** `.claude/skills/api-conventions/SKILL.md`
 - **Any task involving tests or test coverage:** `.claude/skills/testing-standards/SKILL.md`
 
+## Active Plugins
+
+- **`my-standards`** is active, and its conventions apply to all code in this project.
+- **Adding new routes:** use the `my-standards:api-endpoints` skill.
+- Where they differ from this file or `.claude/skills/api-conventions`, the project's existing conventions win.
+
 ## Never do these things
 
 - **Never put SQL or business logic in a route file.** Routes call services; services call queries; only `src/db/queries/` touches `db`.
