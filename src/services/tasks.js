@@ -131,7 +131,7 @@ function updateTask(id, { title, description, status, project_id, assignee_id, d
  * @throws {Error} 404 if the task does not exist.
  */
 function deleteTask(id) {
-  if (tasksQueries.deleteTaskWithTagLinks(id) === 0) throw httpError(404, 'Task not found');
+  if (tasksQueries.deleteTaskWithRelations(id) === 0) throw httpError(404, 'Task not found');
   return { deleted: true };
 }
 

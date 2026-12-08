@@ -37,4 +37,13 @@ function insertComment({ taskId, userId, body }) {
   return result.lastInsertRowid;
 }
 
-module.exports = { listCommentsForTask, findCommentWithAuthor, insertComment };
+/**
+ * @description Delete every comment on a task.
+ * @param {number} taskId - ID of the task whose comments to delete.
+ * @returns {number} The number of comments deleted.
+ */
+function deleteCommentsForTask(taskId) {
+  return db.prepare('DELETE FROM comments WHERE task_id = ?').run(taskId).changes;
+}
+
+module.exports = { listCommentsForTask, findCommentWithAuthor, insertComment, deleteCommentsForTask };

@@ -1,5 +1,5 @@
 const { db } = require('../connection');
-const { listCommentsForTask } = require('./comments');
+const { listCommentsForTask, deleteCommentsForTask } = require('./comments');
 const { listTagsForTask, listTagsForTasks, deleteTaskTagsForTask } = require('./tags');
 
 /**
@@ -119,14 +119,15 @@ function deleteTask(id) {
 }
 
 /**
- * @description Delete a task together with its tag links in one transaction; an error from either delete rolls both back.
+ * @description Delete a task together with its tag links and comments in one transaction; an error from any delete rolls all of them back.
  * @param {number} id - ID of the task to delete.
  * @returns {number} The number of tasks deleted: 1 if the task existed, otherwise 0.
- * @throws {Error} Rethrows the SQLite error (for example a foreign-key failure when the task has comments) after rolling both deletes back.
+ * @throws {Error} Rethrows the SQLite error after rolling every delete back.
  */
-const deleteTaskWithTagLinks = db.transaction(id => {
+const deleteTaskWithRelations = db.transaction(id => {
   deleteTaskTagsForTask(id);
+  deleteCommentsForTask(id);
   return deleteTask(id);
 });
 
-module.exports = { listTasks, findTaskById, findTaskWithRelations, insertTask, updateTask, deleteTask, deleteTaskWithTagLinks };
+module.exports = { listTasks, findTaskById, findTaskWithRelations, insertTask, updateTask, deleteTask, deleteTaskWithRelations };
